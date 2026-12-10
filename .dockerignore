@@ -1,0 +1,7 @@
+.git
+.venv
+.env
+*.log
+cookies.txt
+__pycache__
+*.ino

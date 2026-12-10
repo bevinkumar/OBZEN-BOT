@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 import asyncio
 import io
 import json
@@ -50,14 +50,15 @@ def extract_song_query(text: str) -> str | None:
     return None
 
 def get_youtube_audio_url(search_query: str) -> str:
-    ytdlp_exe = r"D:\ai_venv\Scripts\yt-dlp.exe"
     cmd = [
-        ytdlp_exe,
+        sys.executable, "-m", "yt_dlp",
         "-f", "bestaudio[ext=m4a]/bestaudio",
         "--no-playlist",
         "-g",
         f"ytsearch1:{search_query}"
     ]
+    if os.getenv("YTDLP_COOKIES"):  # YouTube often blocks VPS IPs; a cookies.txt gets around it
+        cmd[3:3] = ["--cookies", os.environ["YTDLP_COOKIES"]]
     output = subprocess.check_output(cmd, text=True, timeout=15).strip()
     return output.splitlines()[0]
 

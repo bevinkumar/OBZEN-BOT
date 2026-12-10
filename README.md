@@ -61,24 +61,35 @@ A real-time, full-duplex multilingual voice assistant built on the **Seeed Studi
 
 ## Setup & Installation
 
-### 1. Python Server Setup
-1. Navigate to the `python_server` folder and install all required dependencies:
+### 1. Python Server Setup (local)
+1. Create a virtual environment and install dependencies:
    ```bash
+   python -m venv .venv
+   .venv\Scripts\activate        # Windows  (Linux/macOS: source .venv/bin/activate)
    pip install -r requirements.txt
    ```
-2. Set your **Groq API Key** as an environment variable:
-   - **Windows PowerShell:**
-     ```powershell
-     \$env:GROQ_API_KEY="your_groq_api_key_here"
-     ```
-   - **Linux / macOS:**
-     ```bash
-     export GROQ_API_KEY="your_groq_api_key_here"
-     ```
-3. Configure your assistant's name and prompt inside `config.yaml`, then start the WebSocket server:
+2. Set your **Groq API Key**:
+   - **Windows PowerShell:** `$env:GROQ_API_KEY="your_groq_api_key_here"`
+   - **Linux / macOS:** `export GROQ_API_KEY="your_groq_api_key_here"`
+3. Configure the assistant's prompt in `config.yaml`, then start the server:
    ```bash
    python server_simple.py
    ```
+
+### 1b. Deploy on VPS (Coolify)
+1. **DNS:** add an `A` record, e.g. `bot.yourdomain.com` → VPS public IP.
+2. **Coolify → New Resource → Application** → pick this Git repo → **Build Pack: Dockerfile**.
+3. **Ports Exposes:** `8765` (no Ports Mappings — the VPS firewall only allows 80/443).
+4. **Domains:** `https://bot.yourdomain.com` (Coolify issues the Let's Encrypt cert automatically).
+5. **Environment Variables:** add `GROQ_API_KEY`. **Deploy.**
+6. **ESP32:** connect over secure WebSocket on 443:
+   ```cpp
+   const char* SERVER_HOST = "bot.yourdomain.com";
+   const uint16_t SERVER_PORT = 443;
+   // in setup():
+   webSocket.beginSSL(SERVER_HOST, SERVER_PORT, "/");
+   ```
+- If songs fail with *"Sign in to confirm you're not a bot"*: add `cookies.txt` as a **Persistent Storage → File Mount** at `/app/cookies.txt` and set env `YTDLP_COOKIES=/app/cookies.txt`.
 
 ### 2. ESP32-C3 Firmware Setup
 1. Open the `.ino` sketch in **Arduino IDE** with the **ESP32 board package** installed.

@@ -77,18 +77,19 @@ A real-time, full-duplex multilingual voice assistant built on the **Seeed Studi
    ```
 
 ### 1b. Deploy on VPS (Coolify)
-1. **DNS:** add an `A` record, e.g. `bot.yourdomain.com` → VPS public IP.
-2. **Coolify → New Resource → Application** → pick this Git repo → **Build Pack: Dockerfile**.
-3. **Ports Exposes:** `8765` (no Ports Mappings — the VPS firewall only allows 80/443).
-4. **Domains:** `https://bot.yourdomain.com` (Coolify issues the Let's Encrypt cert automatically).
-5. **Environment Variables:** add `GROQ_API_KEY`. **Deploy.**
-6. **ESP32:** connect over secure WebSocket on 443:
+1. **DNS:** `A` record `imibo.obzentechnolabs.com` → VPS IP. In Cloudflare set it to **DNS only** (grey cloud): proxying live audio through Cloudflare adds seconds of latency on some ISPs.
+2. **Coolify → New Resource → Public Repository** → this repo, branch `main` → **Build Pack: Dockerfile**.
+3. **Ports Exposes:** `8765` · **Ports Mappings:** empty (the firewall only needs 80/443).
+4. **Domains:** `https`, `imibo.obzentechnolabs.com`, port `8765`, path empty. Coolify issues the Let's Encrypt cert.
+5. **Environment Variables:** `GROQ_API_KEY`. **Deploy.**
+6. **ESP32:**
    ```cpp
-   const char* SERVER_HOST = "bot.yourdomain.com";
+   const char* SERVER_HOST = "imibo.obzentechnolabs.com";
    const uint16_t SERVER_PORT = 443;
    // in setup():
    webSocket.beginSSL(SERVER_HOST, SERVER_PORT, "/");
    ```
+- Opening the domain in a browser shows an error / `426 Upgrade Required`: expected, it is a WebSocket-only endpoint.
 - If songs fail with *"Sign in to confirm you're not a bot"*: add `cookies.txt` as a **Persistent Storage → File Mount** at `/app/cookies.txt` and set env `YTDLP_COOKIES=/app/cookies.txt`.
 
 ### 2. ESP32-C3 Firmware Setup

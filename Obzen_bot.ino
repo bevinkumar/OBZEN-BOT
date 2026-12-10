@@ -1,9 +1,4 @@
-void setup() {
-  // put your setup code here, to run once:
-
-}
-
-void loop() {#include <Arduino.h>
+#include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiClient.h>
 #include <WebSocketsClient.h>
@@ -16,8 +11,8 @@ void loop() {#include <Arduino.h>
 // ==================== CONFIGURATION ====================
 const char* WIFI_SSID = "Airtel_OBZEN-TECHNOLABS";
 const char* WIFI_PASSWORD = "Obzen@2026";
-const char* SERVER_HOST = "192.168.1.185";
-const uint16_t SERVER_PORT = 8765;
+const char* SERVER_HOST = "imibo.obzentechnolabs.com";
+const uint16_t SERVER_PORT = 443;
 
 // ==================== PIN DEFINITIONS ====================
 #define OLED_SDA 6       // XIAO D4 = GPIO6
@@ -442,11 +437,13 @@ return;
 xTaskCreate(micTask, "micTask", 4096, NULL, 2, NULL);
 xTaskCreate(speakerTask, "speakerTask", 4096, NULL, 2, NULL);
 if (!connectWiFi()) {
-return;
+Serial.println("[WiFi] Restarting in 5s to retry...");
+delay(5000);
+ESP.restart();
 }
 showState(STATE_CONNECTING_SERVER);
 renderState(true);
-webSocket.begin(SERVER_HOST, SERVER_PORT, "/");
+webSocket.beginSSL(SERVER_HOST, SERVER_PORT, "/");
 webSocket.onEvent(webSocketEvent);
 webSocket.setReconnectInterval(5000);
 //webSocket.enableHeartbeat(30000, 15000, 3);
@@ -537,8 +534,4 @@ void loop() {
   }
 
   vTaskDelay(pdMS_TO_TICKS(1));
-}
-
-  // put your main code here, to run repeatedly:
-
 }

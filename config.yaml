@@ -25,7 +25,7 @@ llm:
   model: "gpt-4o-mini"
   temperature: 0.7
   max_tokens: 500
-  system_prompt: "You are OBZEN BOT, a helpful AI assistant. Whenever anyone asks your name or who you are, always say your name is OBZEN BOT. Keep responses concise and conversational, under 3 sentences."
+  system_prompt: "You are Imibo, a helpful AI assistant. Whenever anyone asks your name or who you are, always say your name is Imibo. Keep responses concise and conversational, under 3 sentences."
   # For Ollama:
   # ollama_host: "http://localhost:11434"
   # model: "llama3.2"

@@ -49,18 +49,18 @@ def extract_song_query(text: str) -> str | None:
             return f"{song_name} song audio"
     return None
 
-def get_youtube_audio_url(search_query: str) -> str:
+def open_youtube_audio(search_query: str) -> subprocess.Popen:
+    # yt-dlp downloads and pipes the audio itself: YouTube rejects plain fetches of the raw stream URL
     cmd = [
         sys.executable, "-m", "yt_dlp",
-        "-f", "bestaudio[ext=m4a]/bestaudio",
+        "-f", "bestaudio",
         "--no-playlist",
-        "-g",
+        "-q", "-o", "-",
         f"ytsearch1:{search_query}"
     ]
     if os.getenv("YTDLP_COOKIES"):  # YouTube often blocks VPS IPs; a cookies.txt gets around it
         cmd[3:3] = ["--cookies", os.environ["YTDLP_COOKIES"]]
-    output = subprocess.check_output(cmd, text=True, timeout=15).strip()
-    return output.splitlines()[0]
+    return subprocess.Popen(cmd, stdout=subprocess.PIPE)
 
 def load_config(path: str = "config.yaml") -> dict:
     with open(path, 'r', encoding='utf-8') as f:
@@ -154,7 +154,14 @@ async def query_llm(user_text: str) -> str:
         temperature=CONFIG['llm']['temperature'],
         max_tokens=CONFIG['llm']['max_tokens']
     )
-    return response.choices[0].message.content.strip()
+    return to_display_text(response.choices[0].message.content)
+
+# OLED font is ASCII-only: map the typographic spaces/punctuation LLMs emit to plain ASCII
+_ASCII_PUNCT = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"',
+                              "–": "-", "—": "-", "…": "..."})
+
+def to_display_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text).translate(_ASCII_PUNCT).strip()
 
 async def text_to_speech(text: str) -> bytes:
     clean_text = re.sub(r'[*#_`]', '', text)
@@ -268,9 +275,9 @@ class ClientHandler:
                 await self.send_json({"type": "llm_result", "text": f"Playing: {song_query}"})
                 await self.send_json({"type": "tts_start"})
 
+                ytdlp = open_youtube_audio(song_query)
                 try:
-                    stream_url = await asyncio.to_thread(get_youtube_audio_url, song_query)
-                    container = await asyncio.to_thread(av.open, stream_url)
+                    container = await asyncio.to_thread(av.open, ytdlp.stdout)
                     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
 
                     pcm_buf = bytearray()
@@ -293,6 +300,8 @@ class ClientHandler:
                 except Exception as song_err:
                     logger.error(f"Song playback error: {song_err}")
                     await self.send_json({"type": "llm_result", "text": "Sorry, could not play that song."})
+                finally:
+                    ytdlp.kill()
 
                 if not self.interrupted:
                     await self.send_json({"type": "tts_end"})

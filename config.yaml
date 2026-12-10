@@ -1,0 +1,51 @@
+# AI Assistant Server Configuration
+server:
+  host: "0.0.0.0"
+  port: 8765
+  max_connections: 5
+
+audio:
+  sample_rate: 16000
+  chunk_size: 1024
+  channels: 1
+  dtype: "int16"
+
+# Speech-to-Text (Whisper)
+stt:
+  model: "base"  # tiny, base, small, medium, large
+  language: "en"
+  device: "cuda"  # or "cpu"
+  compute_type: "float16"  # or "float32" for CPU
+  vad_threshold: 0.5
+  min_silence_duration_ms: 500
+
+# Large Language Model
+llm:
+  provider: "openai"  # "openai", "ollama", "local"
+  model: "gpt-4o-mini"
+  temperature: 0.7
+  max_tokens: 500
+  system_prompt: "You are OBZEN BOT, a helpful AI assistant. Whenever anyone asks your name or who you are, always say your name is OBZEN BOT. Keep responses concise and conversational, under 3 sentences."
+  # For Ollama:
+  # ollama_host: "http://localhost:11434"
+  # model: "llama3.2"
+
+# Text-to-Speech
+tts:
+  provider: "coqui"  # "coqui", "openai", "edge"
+  model: "tts_models/en/ljspeech/tacotron2-DDC"
+  speaker: null
+  language: "en"
+  speed: 1.0
+  # For OpenAI TTS:
+  # voice: "alloy"  # alloy, echo, fable, onyx, nova, shimmer
+
+# Wake word detection (optional)
+wakeword:
+  enabled: false
+  model: "hey_mycroft"
+  sensitivity: 0.5
+
+logging:
+  level: "INFO"
+  file: "assistant.log"

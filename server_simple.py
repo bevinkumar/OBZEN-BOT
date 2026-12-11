@@ -146,7 +146,7 @@ async def query_llm(user_text: str) -> str:
           "if Kannada, reply in Kannada script; if English, reply in English). Keep replies concise and natural for voice."
     )
     response = await groq_client.chat.completions.create(
-        model="openai/gpt-oss-20b",
+        model="llama-3.1-8b-instant",
         messages=[
             {"role": "system", "content": multilingual_prompt},
             {"role": "user", "content": user_text}

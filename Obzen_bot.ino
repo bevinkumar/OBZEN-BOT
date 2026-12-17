@@ -32,9 +32,9 @@
 // ==================== CONFIGURATION ====================
 const char* WIFI_SSID = "Airtel_OBZEN-TECHNOLABS";
 const char* WIFI_PASSWORD = "Obzen@2026";
-const char* SERVER_HOST = "192.168.1.186";   // PC running server.py
-const uint16_t SERVER_PORT = 8765;
-#define USE_SSL 0                             // 1 = wss:// (domain on 443)
+const char* SERVER_HOST = "imibo.obzentechnolabs.com";   // hosted server (local PC: its LAN IP)
+const uint16_t SERVER_PORT = 443;             // local PC: 8765
+#define USE_SSL 1                             // 1 = wss:// (domain on 443), 0 = local PC
 
 // ==================== PIN DEFINITIONS ====================
 #define OLED_SDA 6

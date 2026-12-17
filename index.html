@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imi Bo — Live</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2330; --muted:#6b7280; --you:#2563eb; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#1a1d24; --text:#e6e8ee; --muted:#9aa1ad; --you:#3b82f6; --line:#2a2f3a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text);
+         display:flex; flex-direction:column; height:100vh; }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); background:var(--card); }
+  h1 { font-size:18px; margin:0; flex:1; }
+  #conn { width:10px; height:10px; border-radius:50%; background:#d1d5db; }
+  #conn.on { background:#22c55e; }
+  #status { font-size:14px; color:var(--muted); }
+  main { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:10px; max-width:760px; width:100%; margin:0 auto; }
+  .msg { max-width:80%; padding:10px 14px; border-radius:16px; white-space:pre-wrap; word-wrap:break-word; }
+  .you { align-self:flex-end; background:var(--you); color:#fff; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .time { display:block; font-size:11px; opacity:.65; margin-top:2px; }
+  #empty { margin:auto; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <span id="conn" title="Disconnected"></span>
+  <h1>Imi Bo — Live</h1>
+  <span id="status" aria-live="polite">Idle</span>
+</header>
+<main id="log">
+  <p id="empty">Talk to the device. The conversation shows up here.</p>
+</main>
+<script>
+  const log = document.getElementById("log");
+  const statusEl = document.getElementById("status");
+  const conn = document.getElementById("conn");
+  const STATUS = {
+    listening_started: "Listening…", stt_start: "Transcribing…", llm_start: "Thinking…",
+    tts_end: "Idle", error: "Idle",
+  };
+
+  function add(cls, text) {
+    document.getElementById("empty")?.remove();
+    const div = document.createElement("div");
+    div.className = "msg " + cls;
+    div.textContent = text;
+    const t = document.createElement("span");
+    t.className = "time";
+    t.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    div.appendChild(t);
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function handle(m) {
+    if (m.type === "stt_result") add("you", m.text);
+    else if (m.type === "llm_result") add("bot", m.text);
+    if (m.type === "tts_start") statusEl.textContent = m.music ? "Playing music" : "Speaking…";
+    else if (STATUS[m.type]) statusEl.textContent = STATUS[m.type];
+  }
+
+  function connect() {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/viewer" + location.search);
+    ws.onopen = () => { conn.className = "on"; conn.title = "Connected"; };
+    ws.onclose = () => { conn.className = ""; conn.title = "Disconnected"; setTimeout(connect, 2000); };
+    ws.onmessage = (e) => { if (typeof e.data === "string") handle(JSON.parse(e.data)); };
+  }
+  connect();
+</script>
+</body>
+</html>

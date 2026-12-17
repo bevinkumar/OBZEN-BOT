@@ -18,12 +18,15 @@ import os
 import random
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 import wave
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime
+from http import HTTPStatus
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import av
@@ -51,7 +54,7 @@ MIN_FRAME_P90 = 250                 # 90th percentile of 20 ms frame RMS (speech
 MIN_DYNAMIC_RATIO = 1.8             # p90 / p20: speech has louder and quieter parts, flat noise does not
 USE_DENOISE = True
 LLM_MAX_TOKENS = 300                # reasoning models spend tokens thinking; keep headroom
-STT_MODELS = []
+STT_MODELS = ["whisper-large-v3-turbo", "whisper-large-v3"]
 
 # Languages you speak. Whisper often "detects" Portuguese/Japanese in noise: those are rejected.
 ALLOWED_LANGUAGES = {
@@ -191,14 +194,13 @@ def _score(query: str, name: str) -> float:
 
 
 def search_youtube_audio(query: str):
-    """Searches YouTube for `query` and returns (direct_audio_url, video_title)."""
+    """Searches YouTube for `query` and returns (video_page_url, video_title)."""
     ydl_opts = {
-        "format": "bestaudio/best",
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
-        "default_search": "ytsearch1",
-        "extract_flat": False,
+        "extract_flat": True,                       # only need the video URL; stream_song does the download
+        "cookiefile": os.getenv("YTDLP_COOKIES"),
     }
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -318,7 +320,7 @@ def _get(obj, key, default=None):
     return getattr(obj, key, default)
 
 
-DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY", "d2649d1658e5181370573e658a27c31a97d35b2b")
+DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")   # optional fallback when Groq rate-limits
 
 
 async def speech_to_text(audio_data: np.ndarray):
@@ -412,7 +414,7 @@ async def speech_to_text(audio_data: np.ndarray):
 
 
 # ==================== LLM ====================
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "imibo_memory.db")
+DB_PATH = os.getenv("DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "imibo_memory.db")
 
 
 def init_db():
@@ -815,18 +817,20 @@ class ClientHandler:
         return True
 
     async def stream_song(self, path: str, alive) -> bool:
-        av_opts = (
-            {"reconnect": "1", "reconnect_streamed": "1", "reconnect_delay_max": "5"}
-            if path.startswith("http")
-            else {}
-        )
-        container = await asyncio.to_thread(av.open, path, options=av_opts)
-        resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
-        frames_iter = container.decode(audio=0)
-        pacer = Pacer()
-        buf = bytearray()
-        finished = False
+        proc = container = None
+        if path.startswith("http"):
+            # yt-dlp pipes the audio itself: YouTube rejects plain fetches of the raw stream URL (403 on VPS IPs)
+            cmd = [sys.executable, "-m", "yt_dlp", "-f", "bestaudio", "--no-playlist", "-q", "-o", "-", path]
+            if os.getenv("YTDLP_COOKIES"):
+                cmd[3:3] = ["--cookies", os.environ["YTDLP_COOKIES"]]
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         try:
+            container = await asyncio.to_thread(av.open, proc.stdout if proc else path)
+            resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+            frames_iter = container.decode(audio=0)
+            pacer = Pacer()
+            buf = bytearray()
+            finished = False
             while alive():
                 pcm, finished = await asyncio.to_thread(_decode_batch, frames_iter, resampler)
                 if pcm:
@@ -843,7 +847,10 @@ class ClientHandler:
                 await pacer.pace((len(buf) / 2) / SAMPLE_RATE)
             return alive()
         finally:
-            container.close()
+            if container:
+                container.close()
+            if proc:
+                proc.kill()
 
     # ---------- main pipeline ----------
     async def process_audio(self):
@@ -963,8 +970,10 @@ class ClientHandler:
                 await self.send_json({"type": "error", "message": str(e)[:120]})
 
     async def send_json(self, data: dict):
+        msg = json.dumps(data)
+        websockets.broadcast(VIEWERS, msg)            # live page sees every device event
         try:
-            await self.ws.send(json.dumps(data))
+            await self.ws.send(msg)
         except websockets.exceptions.ConnectionClosed:
             pass
 
@@ -980,7 +989,39 @@ class ClientHandler:
             self.cancel_reply()
 
 
+# ==================== LIVE WEB PAGE ====================
+VIEWERS: set = set()
+INDEX_HTML = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+VIEWER_KEY = os.getenv("VIEWER_KEY")                  # optional: page then needs ?key=<VIEWER_KEY>
+
+
+def key_ok(path: str) -> bool:
+    return not VIEWER_KEY or parse_qs(urlsplit(path).query).get("key") == [VIEWER_KEY]
+
+
+async def serve_page(path: str, headers):
+    """Plain HTTP requests get the live page; WebSocket upgrades go on to `handler`."""
+    if headers.get("Upgrade", "").lower() == "websocket":
+        return None
+    if urlsplit(path).path != "/":
+        return HTTPStatus.NOT_FOUND, [], b"Not found\n"
+    if not key_ok(path):
+        return HTTPStatus.FORBIDDEN, [], b"Forbidden\n"
+    with open(INDEX_HTML, "rb") as f:
+        return HTTPStatus.OK, [("Content-Type", "text/html; charset=utf-8")], f.read()
+
+
 async def handler(websocket: WebSocketServerProtocol):
+    if urlsplit(websocket.path).path == "/viewer":
+        if not key_ok(websocket.path):
+            await websocket.close(1008, "bad key")
+            return
+        VIEWERS.add(websocket)
+        try:
+            await websocket.wait_closed()
+        finally:
+            VIEWERS.discard(websocket)
+        return
     client = ClientHandler(websocket)
     await client.run()
 
@@ -994,7 +1035,8 @@ async def main():
     logger.info("Groq (Whisper + LLM) + Edge-TTS + local music folder")
     logger.info(f"Music folder: {MUSIC_DIR} ({len(list_songs())} songs)")
 
-    async with websockets.serve(handler, host, port, max_size=10_000_000, ping_interval=None):
+    async with websockets.serve(handler, host, port, max_size=10_000_000, ping_interval=None,
+                                process_request=serve_page):
         await asyncio.Future()
 
 

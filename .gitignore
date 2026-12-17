@@ -3,3 +3,4 @@ assistant.log
 __pycache__/
 .env
 cookies.txt
+*.db

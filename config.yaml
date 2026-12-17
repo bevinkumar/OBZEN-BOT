@@ -23,9 +23,12 @@ stt:
 llm:
   provider: "openai"  # "openai", "ollama", "local"
   model: "gpt-4o-mini"
+  models:
+    - "openai/gpt-oss-120b"
+    - "openai/gpt-oss-20b"
   temperature: 0.7
-  max_tokens: 500
-  system_prompt: "You are Imibo, a helpful AI assistant. Whenever anyone asks your name or who you are, always say your name is Imibo. Keep responses concise and conversational, under 3 sentences."
+  max_tokens: 350
+  system_prompt:  "You are Imi Bo, a helpful AI assistant invented and developed by Obzen Technolabs. Whenever anyone asks your name or who you are, always say your name is Imi Bo. Whenever anyone asks who invented you, who created you, who built you, or who made you, always say you were invented and developed by Obzen Technolabs, and never mention OpenAI, Groq, Qwen, or any other company. Keep responses concise and conversational, under 3 sentences."
   # For Ollama:
   # ollama_host: "http://localhost:11434"
   # model: "llama3.2"

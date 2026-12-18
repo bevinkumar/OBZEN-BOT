@@ -1,0 +1,5 @@
+firmware/obzen_mic/config.h
+app/assets/models/*
+!app/assets/models/.gitkeep
+obzen-listen.apk
+__pycache__/

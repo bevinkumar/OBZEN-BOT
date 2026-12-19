@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker><marker id="arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#475569"/></marker></defs><rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="10" y="236" width="780" height="274" rx="12" fill="#F7FEF9" stroke="#15803D" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="22" y="254" font-size="12" font-weight="700" fill="#15803D" letter-spacing=".3">BUILD AND RELEASE · developer machine, by hand (no CI)</text>
+<rect x="310" y="10" width="220" height="46" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+<text x="420.0" y="29.9" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">Person</text>
+<text x="420.0" y="44.6" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">reads, copies or clears captions</text>
+<rect x="20" y="92" width="180" height="84" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"/>
+<text x="110.0" y="116.2" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">OBZEN mic</text>
+<text x="110.0" y="130.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">XIAO ESP32-C3 + INMP441</text>
+<text x="110.0" y="145.6" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">obzen_mic.ino · USB power</text>
+<text x="110.0" y="160.3" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">BLE, encrypted, 64 kbit/s</text>
+<rect x="280" y="84" width="280" height="100" rx="8" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+<text x="420.0" y="116.2" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">Android phone · OBZEN Listen app</text>
+<text x="420.0" y="130.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">Flutter UI + Bluetooth (main isolate)</text>
+<text x="420.0" y="145.6" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">speech recognition (worker isolate)</text>
+<text x="420.0" y="160.3" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">app-private files: mic.json, models</text>
+<rect x="630" y="92" width="150" height="84" rx="8" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.5"/>
+<text x="705.0" y="116.0" font-size="12" font-weight="600" fill="#0F172A" text-anchor="middle">GitHub Releases</text>
+<text x="705.0" y="130.7" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">models-indic-v1</text>
+<text x="705.0" y="145.3" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">≈72 MB per language,</text>
+<text x="705.0" y="160.0" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">fetched once</text>
+<rect x="300" y="290" width="240" height="96" rx="8" fill="#DCFCE7" stroke="#15803D" stroke-width="1.5"/>
+<text x="420.0" y="320.2" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">Developer PC</text>
+<text x="420.0" y="334.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">python download_models.py</text>
+<text x="420.0" y="349.6" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">flutter build apk --release</text>
+<text x="420.0" y="364.3" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">Arduino IDE / arduino-cli</text>
+<rect x="24" y="430" width="220" height="62" rx="8" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.5"/>
+<text x="134.0" y="450.6" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">Git repository</text>
+<text x="134.0" y="465.2" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">bevinkumar/OBZEN-BOT</text>
+<text x="134.0" y="479.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">folder obzen-listen/</text>
+<rect x="300" y="430" width="240" height="62" rx="8" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.5"/>
+<text x="420.0" y="450.6" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">k2-fsa/sherpa-onnx releases</text>
+<text x="420.0" y="465.2" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">English ASR, punctuation,</text>
+<text x="420.0" y="479.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">VAD and denoiser models</text>
+<rect x="596" y="430" width="184" height="62" rx="8" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.5"/>
+<text x="688.0" y="450.6" font-size="12.5" font-weight="600" fill="#0F172A" text-anchor="middle">Hugging Face SPRINGLab</text>
+<text x="688.0" y="465.2" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">Indic Zipformers (gated)</text>
+<text x="688.0" y="479.9" font-size="11.5" font-weight="400" fill="#334155" text-anchor="middle">CC BY 4.0</text>
+<path d="M540.0,318.8 L705.0,319.0 L705.0,176.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M396.0,290.0 L392.0,184.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M300.0,318.8 L110.0,319.0 L110.0,176.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M688.0,430.0 L688.0,367.0 L540.0,366.8" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M420.0,430.0 L420.0,386.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M134.0,430.0 L134.0,367.0 L300.0,366.8" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M630.0,134.0 L560.0,134.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M200.0,134.0 L280.0,134.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M420.0,84.0 L420.0,56.0" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="389.7" y="60.8" width="60.6" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="420.0" y="73.8" font-size="11.5" fill="#1F2937" text-anchor="middle">captions</text>
+<rect x="136.0" y="357.8" width="48.0" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="160.0" y="370.8" font-size="11.5" fill="#1F2937" text-anchor="middle">source</text>
+<rect x="370.7" y="398.8" width="98.6" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="420.0" y="411.8" font-size="11.5" fill="#1F2937" text-anchor="middle">bundled models</text>
+<rect x="612.9" y="357.8" width="54.3" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="640.0" y="370.8" font-size="11.5" fill="#1F2937" text-anchor="middle">convert</text>
+<rect x="150.7" y="309.8" width="98.6" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="200.0" y="322.8" font-size="11.5" fill="#1F2937" text-anchor="middle">flash over USB</text>
+<rect x="343.6" y="202.8" width="104.9" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="396.0" y="215.8" font-size="11.5" fill="#1F2937" text-anchor="middle">APK, sideloaded</text>
+<rect x="627.3" y="250.8" width="155.5" height="18.5" rx="4" fill="#FFFFFF" fill-opacity=".94"/>
+<text x="705.0" y="263.8" font-size="11.5" fill="#1F2937" text-anchor="middle">upload converted models</text>
+</svg>

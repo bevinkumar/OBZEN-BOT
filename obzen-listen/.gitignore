@@ -3,3 +3,4 @@ app/assets/models/*
 !app/assets/models/.gitkeep
 obzen-listen.apk
 __pycache__/
+docs-output/

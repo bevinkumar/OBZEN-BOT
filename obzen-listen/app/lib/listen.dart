@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'device.dart';
+import 'language.dart';
 import 'mic_session.dart';
 import 'setup.dart';
 import 'speech_pipeline.dart';
@@ -48,6 +49,10 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
   Completer<void>? _stopping;
   String _fatal = ''; // Why the Bluetooth side gave up, shown once the worker has finished
   int _generation = 0;
+  Language _language = english; // As set in settings
+  Language? _heard; // What this session listens for: the detected language with auto-detect
+  Language? _once; // A correction of auto-detect: the next session listens for this instead of detecting
+  ({Language language, double progress})? _download; // A language's model being downloaded
 
   bool get _active => _status != _Status.idle;
 
@@ -106,14 +111,26 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
     });
     try {
       final models = await _prepareModels(generation);
+      final saved = await loadLanguage();
+      final language = _once ?? saved;
+      _once = null;
+      if (!await isDownloaded(language)) {
+        throw FormatException(language == auto ? 'Auto-detect needs every language downloaded. Pick it again in settings.' : "${language.name} isn't downloaded. Pick it again in settings.");
+      }
+      final asr = language == english || language == auto ? null : await languageDirectory(language);
+      final detect = language == auto ? await detectDirectories() : null;
       if (!mounted || generation != _generation) return;
+      setState(() {
+        _language = saved;
+        _heard = language == auto ? null : language;
+      });
       final events = _events = ReceivePort();
       final worker = Completer<SendPort>();
       events.listen((message) {
         if (message is SendPort && !worker.isCompleted) return worker.complete(message);
         if (mounted && generation == _generation) _onEvent(message);
       });
-      final isolate = await Isolate.spawn(runSpeechWorker, (events: events.sendPort, models: models), onExit: events.sendPort, onError: events.sendPort, debugName: 'obzen-listen');
+      final isolate = await Isolate.spawn(runSpeechWorker, (events: events.sendPort, models: models, asr: asr, detect: detect), onExit: events.sendPort, onError: events.sendPort, debugName: 'obzen-listen');
       if (!mounted || generation != _generation) return isolate.kill(); // Stopped while it started
       _isolate = isolate;
       final port = await worker.future; // Never completes if stopped meanwhile: _reset kills the isolate
@@ -147,6 +164,8 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
             _partial = caption.text;
           }
         });
+      case (language: final String code):
+        setState(() => _heard = languages.firstWhere((language) => language.code == code));
       case final MicState state:
         switch (state.stage) {
           case MicStage.connecting when _status != _Status.stopping:
@@ -242,6 +261,10 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
         (sheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
           SheetTitle(_mic.name, lead: 'Linked to this phone over Bluetooth. It streams audio only to you, and the words never leave your phone.'),
           const SizedBox(height: 4),
+          LineButton(_download == null ? 'Language: ${_language.name}' : 'Downloading ${_download!.language.name}', icon: Icons.translate_rounded, onPressed: _download != null ? null : () {
+            Navigator.pop(sheet);
+            _pickLanguage();
+          }),
           QuietButton('Forget this mic', color: C.error, onPressed: () {
             Navigator.pop(sheet);
             _forget();
@@ -249,14 +272,94 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
         ]),
       );
 
+  Future<Language?> _chooseLanguage(String title, String lead, List<Language> options, Language? current, Map<Language, bool> have) =>
+      showSheet<Language>(
+        context,
+        (sheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SheetTitle(title, lead: lead),
+          const SizedBox(height: 12),
+          for (final language in options)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(language.native, style: body(18, weight: 600, color: C.ink)),
+              subtitle: switch (language) {
+                english => null,
+                auto => Text(have[auto]! ? 'Hears which language is spoken' : 'Hears which language is spoken · download all, 360 MB', style: body(14, color: C.ink2)),
+                _ => Text(have[language] ?? true ? language.name : '${language.name} · download 72 MB', style: body(14, color: C.ink2)),
+              },
+              trailing: language == current ? const Icon(Icons.check_rounded, color: C.accent) : null,
+              onTap: () => Navigator.pop(sheet, language),
+            ),
+        ]),
+      );
+
+  /// Auto-detect guessed wrong: listen again in the right language, this session only.
+  Future<void> _correct() async {
+    final picked = await _chooseLanguage('Which language is it?', 'Auto-detect heard ${_heard!.name}. Pick the right one and listening restarts in it. The next session detects again.', languages, _heard, const {});
+    if (picked == null || picked == _heard || !mounted) return;
+    _once = picked;
+    setState(() => _heard = picked);
+    if (_active) {
+      await _release();
+      _start();
+    }
+  }
+
+  Future<void> _pickLanguage() async {
+    final have = {for (final language in [auto, ...languages]) language: await isDownloaded(language)};
+    if (!mounted) return;
+    final picked = await _chooseLanguage(
+      'Language',
+      'The language spoken near the mic. Indian languages download once, about 72 MB each, then work offline. Auto-detect needs them all and decides within the first 8 seconds of speech; tap the language under the title to correct it. Models by SPRINGLab, IIT Madras (CC BY 4.0).',
+      [auto, ...languages],
+      _language,
+      have,
+    );
+    if (picked == null || picked == _language || !mounted) return;
+    if (!have[picked]!) {
+      setState(() {
+        _download = (language: picked, progress: 0);
+        _error = '';
+      });
+      try {
+        await downloadLanguage(picked, (progress) {
+          if (mounted) setState(() => _download = (language: picked, progress: progress));
+        });
+      } catch (e) {
+        if (mounted) {
+          setState(() => _download = null);
+          say(context, "Couldn't download ${picked.name}. Check the internet connection and try again.");
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _download = null);
+    }
+    await saveLanguage(picked);
+    _once = null;
+    setState(() => _language = picked);
+    if (_active) {
+      await _release(); // The recogniser is chosen when listening starts
+      _start();
+    }
+  }
+
+  String get _notice => switch (_download) {
+        (:final language, :final progress) => 'Downloading ${language == auto ? 'all five languages' : language.name}, ${(progress * 100).floor()}%. You can keep listening meanwhile.',
+        null => _error,
+      };
+
   String get _caption => switch (_status) {
         _Status.idle => _lines.isEmpty ? 'Tap to listen' : 'Tap to listen again',
         _Status.preparing => 'Getting ready',
         _Status.connecting => 'Connecting',
-        _Status.listening => 'Listening',
+        _Status.listening => _language == auto && _heard == null ? 'Listening for the language' : 'Listening',
         _Status.reconnecting => 'Reconnecting',
         _Status.stopping => 'Finishing the last line',
       };
+
+  /// The language shown beside the mic's name: always with auto-detect, otherwise unless it's English.
+  String? get _tag => _language == auto ? (_heard?.name ?? (_status == _Status.listening ? 'detecting language' : null)) : (_heard == english ? null : _heard?.name);
 
   @override
   Widget build(BuildContext context) {
@@ -272,7 +375,7 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
                   Semantics(header: true, child: Text('Transcript', style: display(30))),
-                  _StatusLine(name: _mic.name, status: _status, meter: _meter),
+                  _StatusLine(name: _mic.name, status: _status, meter: _meter, language: _tag, onLanguage: _language == auto && _heard != null ? _correct : null),
                 ]),
               ),
               IconButton(tooltip: 'Copy transcript', onPressed: _lines.isEmpty ? null : _copy, icon: Icon(Icons.copy_rounded, color: _lines.isEmpty ? C.line : C.deep)),
@@ -281,15 +384,15 @@ class _ListenScreenState extends State<ListenScreen> with WidgetsBindingObserver
           ),
           Expanded(child: _transcript()),
           Reveal(
-            child: _error.isEmpty
+            child: _notice.isEmpty
                 ? const SizedBox(width: double.infinity)
                 : Rise(
-                    key: ValueKey(_error),
+                    key: ValueKey(_download == null ? _error : 'download'),
                     child: Container(
                       margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                       decoration: BoxDecoration(color: C.mist, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line, width: 1.5)),
-                      child: Semantics(liveRegion: true, child: Text(_error, style: body(15, color: C.ink))),
+                      child: Semantics(liveRegion: true, child: Text(_notice, style: body(15, color: C.ink))),
                     ),
                   ),
           ),
@@ -456,10 +559,14 @@ class _LineState extends State<_Line> with SingleTickerProviderStateMixin {
 
 /// The mic's name with a dot that breathes while connecting and glows while someone speaks.
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.name, required this.status, required this.meter});
+  const _StatusLine({required this.name, required this.status, required this.meter, this.language, this.onLanguage});
   final String name;
   final _Status status;
   final ValueNotifier<MicLevel> meter;
+  final String? language;
+
+  /// Lets the person correct the detected language.
+  final VoidCallback? onLanguage;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -467,15 +574,22 @@ class _StatusLine extends StatelessWidget {
         builder: (_, level, _) {
           final live = status == _Status.listening;
           final color = live ? (level.speaking ? C.accent : C.glow) : status == _Status.idle ? C.line : C.ink2;
-          return Row(spacing: 8, children: [
+          final line = Row(spacing: 8, children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               width: 9,
               height: 9,
               decoration: BoxDecoration(shape: BoxShape.circle, color: color, boxShadow: [if (live && level.speaking) BoxShadow(color: C.glow.withValues(alpha: .6), blurRadius: 8, spreadRadius: 1)]),
             ),
-            Flexible(child: Text(live && level.speaking ? '$name · hearing you' : name, overflow: TextOverflow.ellipsis, style: body(14, color: C.ink2))),
+            Flexible(child: Text([name, ?language, if (live && level.speaking) 'hearing you'].join(' · '), overflow: TextOverflow.ellipsis, style: body(14, color: C.ink2))),
+            if (onLanguage != null) const Icon(Icons.expand_more_rounded, size: 18, color: C.ink2),
           ]);
+          if (onLanguage == null) return line;
+          return Semantics(
+            button: true,
+            hint: 'Change language',
+            child: InkWell(onTap: onLanguage, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: line)),
+          );
         },
       );
 }

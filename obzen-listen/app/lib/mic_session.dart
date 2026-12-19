@@ -16,7 +16,7 @@ enum MicStage { connecting, listening, reconnecting, stopped, failed }
 
 typedef MicState = ({MicStage stage, String detail});
 typedef MicLevel = ({double level, bool speaking});
-typedef WorkerSettings = ({SendPort events, String models});
+typedef WorkerSettings = ({SendPort events, String models, String? asr, Map<String, String>? detect});
 
 /// Sent to the worker when the connection drops, so it closes the line that was being spoken.
 const connectionLost = false;
@@ -120,7 +120,7 @@ Future<void> runSpeechWorker(WorkerSettings settings) async {
   events.send(inbox.sendPort);
   try {
     sherpa.initBindings();
-    pipeline = SpeechPipeline(settings.models, events.send);
+    pipeline = SpeechPipeline(settings.models, events.send, asrDirectory: settings.asr, detect: settings.detect, onDetected: events.send);
     var frame = Float32List(frameSamples);
     var filled = 0, energy = 0.0, wasSpeaking = false;
     final meter = Stopwatch()..start();
